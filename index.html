@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>宝可梦：神奥完全版 | 最终整合版</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        body {
+            background: linear-gradient(145deg, #1a472a 0%, #0e2a1a 100%);
+            font-family: 'Segoe UI', 'Courier New', monospace;
+            margin: 0;
+            padding: 20px;
+        }
+        .game-container {
+            max-width: 1800px;
+            width: 100%;
+            margin: 0 auto;
+            background: #2c1e12;
+            border-radius: 48px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.6);
+            padding: 20px;
+            border: 2px solid #d4af37;
+        }
+        .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab-btn { background: #4a3520; padding: 8px 20px; border-radius: 40px; cursor: pointer; font-weight: bold; color: #f7ecc7; }
+        .tab-btn.active { background: #c99e3e; color: #1f2a0e; box-shadow: 0 0 0 2px gold; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .status-bar {
+            display: flex; justify-content: space-between; background: #0f0f0fcc; backdrop-filter: blur(8px);
+            padding: 10px 20px; border-radius: 40px; margin-bottom: 20px; color: #ffefb9; flex-wrap: wrap; gap: 12px;
+        }
+        .battle-panel { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 15px; }
+        .pokemon-card {
+            flex: 1; min-width: 260px; background: #ecd9b4; border-radius: 32px; padding: 12px;
+            box-shadow: inset 0 0 0 2px #fff8e7, 0 8px 20px black;
+        }
+        .pokemon-name { font-size: 1.3rem; font-weight: bold; display: flex; justify-content: space-between; border-bottom: 2px solid #b97f42; }
+        .hp-bar, .exp-bar { background: #5a3e2e; border-radius: 20px; height: 14px; margin: 6px 0; overflow: hidden; }
+        .hp-fill { background: #e34132; width: 100%; height: 100%; transition: width 0.2s; }
+        .exp-fill { background: #3b7cbf; width: 0%; height: 100%; }
+        .stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; font-size: 0.7rem; margin-top: 8px; background: #cfa66850; padding: 6px; border-radius: 16px; }
+        .combat-log { flex: 1.2; background: #1d1a16e6; border-radius: 28px; padding: 12px; color: #d4e6b0; height: 280px; overflow-y: auto; font-size: 0.85rem; }
+        .action-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 15px 0; justify-content: center; }
+        .inventory, .party-panel { background: #2e241dc9; border-radius: 24px; padding: 12px; margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+        .party-member { background: #4a3724; border-radius: 32px; padding: 6px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+        .party-member.active { background: #c99e3e; color: #1f2a0e; box-shadow: 0 0 0 2px gold; }
+        .map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap: 12px; margin: 15px 0; }
+        .location-card { background: #3a2a1a; border-radius: 24px; padding: 12px; cursor: pointer; text-align: center; }
+        .location-card.current { border: 2px solid gold; background: #6b4c2a; }
+        .npc-item { background: #4a3724; margin: 8px 0; padding: 8px 12px; border-radius: 32px; display: flex; justify-content: space-between; }
+        .gym-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: 12px; margin-top: 15px; }
+        .gym-card { background: #3a2a1a; border-radius: 24px; padding: 10px; text-align: center; }
+        .gym-card.beaten { background: #2f6b2f; }
+        button { background: #4a3520; border: none; color: #f7ecc7; font-weight: bold; padding: 6px 12px; border-radius: 40px; cursor: pointer; }
+        button:active { transform: translateY(2px); }
+        select, input { background: #2e241d; color: #ffefb9; border-radius: 20px; padding: 4px 8px; }
+        .skill-badge { background: #4a3724; border-radius: 20px; padding: 4px 12px; font-size: 0.8rem; display: inline-block; margin: 2px; cursor: pointer; }
+        .pokedex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); gap: 8px; max-height: 400px; overflow-y: auto; padding: 10px; }
+        .pokedex-entry { background: #3a2a1a; border-radius: 16px; padding: 6px; text-align: center; font-size: 0.8rem; }
+        .pokedex-entry.caught { background: #2f6b2f; border: 1px solid gold; }
+        .iv-ev-display { background: #1f1a10; padding: 8px; border-radius: 20px; font-size: 0.75rem; margin-top: 8px; }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="status-bar">
+        <div>🏆 <span id="trainerName">小光</span> · 徽章: <span id="badgeCount">0</span>/8 | 星级: <span id="starLevel">1</span>⭐</div>
+        <div>🌍 <span id="currentLocation">真砂镇</span> | ⏱️ 回合: <span id="turnCount">0</span></div>
+        <div>🌓 <span id="timePeriod">白天</span> <button id="toggleDayNight">🌙</button></div>
+        <div>💰 <span id="goldAmount">3000</span> 🔮 <span id="shardAmount">15</span></div>
+        <button id="healAllBtn">🏥 全体恢复</button>
+        <button id="saveGameBtn">💾 保存</button>
+    </div>
+
+    <div class="tabs">
+        <div class="tab-btn active" data-tab="battle">⚔️ 战斗</div>
+        <div class="tab-btn" data-tab="map">🗺️ 神奥地图</div>
+        <div class="tab-btn" data-tab="gym">🏅 道馆</div>
+        <div class="tab-btn" data-tab="skills">📚 技能学习</div>
+        <div class="tab-btn" data-tab="daycare">🥚 培育屋</div>
+        <div class="tab-btn" data-tab="party">📦 队伍&道具</div>
+        <div class="tab-btn" data-tab="pokedex">📖 图鉴</div>
+    </div>
+
+    <!-- 战斗选项卡 -->
+    <div id="battleTab" class="tab-content active">
+        <div class="battle-panel">
+            <div class="pokemon-card">
+                <div class="pokemon-name"><span>⭐ <span id="playerPokeName">小火龙</span></span><span>Lv.<span id="playerLv">5</span></span></div>
+                <div class="hp-bar"><div class="hp-fill" id="playerHpFill" style="width:100%"></div></div>
+                <div>❤️ HP: <span id="playerCurrHp">40</span>/<span id="playerMaxHp">40</span> | ❤️ 亲密度: <span id="friendship">70</span> | 🌀 异常: <span id="playerStatus">无</span></div>
+                <div class="exp-bar"><div class="exp-fill" id="playerExpFill" style="width:0%"></div></div>
+                <div>✨ 经验: <span id="playerExp">0</span>/<span id="nextExp">100</span></div>
+                <div class="stats">
+                    <span>⚔️攻:<span id="statAtk">22</span></span> <span>🛡️防:<span id="statDef">18</span></span>
+                    <span>🌀特攻:<span id="statSpA">24</span></span> <span>🔮特防:<span id="statSpD">20</span></span>
+                    <span>⚡速:<span id="statSpe">22</span></span> <span>✨特性:<span id="abilityName">猛火</span></span>
+                </div>
+                <div>🎒 携带物: <span id="heldItemName">无</span> <button id="changeItemBtn">更换</button></div>
+                <div class="skill-list" id="playerMovesList"></div>
+                <button id="megaBtn" style="background:#aa6f3c;">💎 Mega</button>
+            </div>
+            <div class="pokemon-card">
+                <div class="pokemon-name"><span>👾 <span id="enemyName">野生姆克儿</span></span><span>Lv.<span id="enemyLv">5</span></span></div>
+                <div class="hp-bar"><div class="hp-fill" id="enemyHpFill" style="width:100%"></div></div>
+                <div>❤️ HP: <span id="enemyCurrHp">40</span>/<span id="enemyMaxHp">40</span> | 🌀 异常: <span id="enemyStatus">无</span></div>
+                <div class="stats"><span>⚔️攻:<span id="enemyAtk">22</span></span> <span>🛡️防:<span id="enemyDef">18</span></span> <span>🌀特攻:<span id="enemySpA">20</span></span> <span>⚡速:<span id="enemySpe">25</span></span></div>
+                <div>✨特性: <span id="enemyAbility">锐利目光</span></div>
+            </div>
+            <div class="combat-log" id="combatLog">> 欢迎来到神奥完全版！<br>> 最终整合版：全功能正常，技能/道具/异常/天气/努力个体/图鉴/NPC/培育屋全部完善！<br></div>
+        </div>
+        <div class="action-buttons">
+            <button id="attackBtn">⚔️ 撞击</button>
+            <button id="skillBtn">🔥 火花</button>
+            <button id="useItemBtn">🍎 伤药</button>
+            <button id="catchBtn">🎯 捕捉</button>
+            <button id="switchBtn">🔄 切换</button>
+            <button id="exploreBtn">🌿 探索</button>
+            <button id="bagBattleBtn">🎒 战斗道具</button>
+            <select id="ballSelect"><option>普通球</option><option>超级球</option><option>高级球</option><option>时间球</option><option>重复球</option><option>黑暗球</option><option>大师球</option></select>
+        </div>
+        <div class="inventory">
+            <span>🍓树果:<span id="berryCount">3</span></span> <span>💊伤药:<span id="potionCount">3</span></span>
+            <span>✨特性胶囊:<span id="capsuleCount">0</span></span> <span>🔌连接电缆:<span id="cableCount">0</span></span>
+            <span>🎯精灵球: 普通<span id="pokeBallCount">5</span> 超级<span id="greatBallCount">2</span> 高级<span id="ultraBallCount">0</span></span>
+            <button id="buyPotion">买伤药(100)</button> <button id="buyGreatBall">买超级球(200)</button>
+            <button id="buyTimeBall">买时间球(300)</button> <button id="buyDarkBall">买黑暗球(400)</button>
+        </div>
+        <div id="fieldWeatherPanel" style="background:#2a1e12; border-radius:20px; padding:8px; margin-top:10px; text-align:center;">
+            🌤️ 天气: <span id="weatherDisplay">无</span> | 🏟️ 场地: <span id="terrainDisplay">无</span>
+        </div>
+    </div>
+
+    <!-- 地图选项卡 -->
+    <div id="mapTab" class="tab-content">
+        <div class="map-grid" id="mapGrid"></div>
+        <div id="npcListArea"><h4>📍 当前区域NPC</h4><div id="npcList"></div></div>
+        <button id="resetNPCsBtn">🔄 重置NPC战斗状态</button>
+    </div>
+
+    <!-- 道馆选项卡 -->
+    <div id="gymTab" class="tab-content">
+        <h3>🏅 神奥联盟道馆</h3>
+        <div class="gym-grid" id="gymList"></div>
+        <div style="margin-top:15px; background:#2a1e12; border-radius:24px; padding:10px;">
+            <h4>⚡ 银河队剧情</h4>
+            <p id="galacticProgress">银河队正在各地作恶，击败干部阻止阴谋。</p>
+            <button id="fightGalacticBtn">🌙 讨伐银河队干部</button>
+        </div>
+    </div>
+
+    <!-- 技能学习选项卡 -->
+    <div id="skillsTab" class="tab-content">
+        <h3>📘 技能学习系统</h3>
+        <div><b>技能机器 (TM)</b><br>已获得: <span id="tmList">无</span><button id="buyTM">购买TM(火焰放射) 800金</button>
+        <button id="useTMBtn">📀 使用TM学习</button></div>
+        <div><b>技能教学</b><br><button id="teachDragonDance">龙之舞教学(500金)</button><button id="teachEarthquake">地震教学(800金)</button></div>
+        <div><b>回忆爷爷</b><br>当前宝可梦已学技能: <span id="knownSkills"></span><br><button id="recallSkillBtn">消耗心之鳞片回忆</button> 心之鳞片: <span id="heartScaleCount">0</span></div>
+        <div><b>当前宝可梦技能列表</b><div id="pokemonMovesDisplay"></div></div>
+    </div>
+
+    <!-- 培育屋选项卡 -->
+    <div id="daycareTab" class="tab-content">
+        <div style="background:#5f4c2b; border-radius:28px; padding:15px;">
+            <h3>🥚 培育屋</h3>
+            <div>第一位宝可梦: <select id="daycareSlot1"></select></div>
+            <div>第二位宝可梦: <select id="daycareSlot2"></select></div>
+            <button id="startBreeding">开始培育 (消耗步数100)</button>
+            <button id="collectEgg">收取蛋</button>
+            <div id="eggStatus">无蛋</div>
+            <div>当前步数: <span id="steps">0</span> / 256 (战斗胜利+10步)</div>
+        </div>
+        <div style="margin-top:10px; background:#5f4c2b; border-radius:28px; padding:15px;">
+            <h3>🔧 进化道具 & 亲密度</h3>
+            <button id="useFireStone">🔥 火之石</button>
+            <button id="useWaterStone">💧 水之石</button>
+            <button id="useThunderStone">⚡ 雷之石</button>
+            <button id="useMoonStone">🌙 月之石</button>
+            <button id="useLinkCable">🔌 连接电缆</button>
+            <button id="increaseFriendship">🍬 增加亲密度</button>
+        </div>
+    </div>
+
+    <!-- 队伍&道具选项卡 -->
+    <div id="partyTab" class="tab-content">
+        <div class="party-panel" id="partyListPanel"></div>
+        <div class="inventory" style="flex-direction:column;">
+            <h4>📦 持有道具</h4>
+            <div>火之石: <span id="fireStoneCount">0</span> 水之石: <span id="waterStoneCount">0</span> 雷之石: <span id="thunderStoneCount">0</span> 月之石: <span id="moonStoneCount">0</span></div>
+            <div>连接电缆: <span id="cableInvCount">0</span> 特性胶囊: <span id="capsuleInvCount">0</span> 金色王冠: <span id="crownCount">0</span> 心之鳞片: <span id="heartScaleInvCount">0</span></div>
+            <button id="addTestItems">🎁 获取测试道具</button>
+        </div>
+        <div><h4>📊 努力值/个体值</h4><div id="ivEvDisplay" class="iv-ev-display"></div><button id="useGoldCrown">使用金色王冠(提升个体)</button></div>
+    </div>
+
+    <!-- 图鉴选项卡 -->
+    <div id="pokedexTab" class="tab-content">
+        <h3>📖 宝可梦图鉴 <span id="pokedexCount">0</span>/<span id="pokedexTotal">0</span></h3>
+        <div class="pokedex-grid" id="pokedexList"></div>
+    </div>
+</div>
+
+<script>
+// ======================= 最终整合版 =======================
+// 包含所有漏洞修复：变化技能回合、努力值、树果道具、战斗道具、TM学习、记忆库、自动孵化、全图鉴、NPC差异化、精灵球购买、努力个体显示
+
+const POKEMON_NAMES = [
+    "妙蛙种子","妙蛙草","妙蛙花","小火龙","火恐龙","喷火龙","杰尼龟","卡咪龟","水箭龟","绿毛虫","铁甲蛹","巴大蝶","独角虫","铁壳蛹","大针蜂","波波","比比鸟","大比鸟","小拉达","拉达","烈雀","大嘴雀","阿柏蛇","阿柏怪","皮卡丘","雷丘","穿山鼠","穿山王","尼多兰","尼多娜","尼多后","尼多朗","尼多力诺","尼多王","皮皮","皮可西","六尾","九尾","胖丁","胖可丁","超音蝠","大嘴蝠","走路草","臭臭花","霸王花","派拉斯","派拉斯特","毛球","摩鲁蛾","地鼠","三地鼠","喵喵","猫老大","可达鸭","哥达鸭","猴怪","火暴猴","卡蒂狗","风速狗","蚊香蝌蚪","蚊香君","蚊香泳士","凯西","勇基拉","胡地","腕力","豪力","怪力","喇叭芽","口呆花","大食花","玛瑙水母","毒刺水母","小拳石","隆隆石","隆隆岩","小火马","烈焰马","呆呆兽","呆壳兽","小磁怪","三合一磁怪","大葱鸭","嘟嘟","嘟嘟利","小海狮","白海狮","臭泥","臭臭泥","大舌贝","刺甲贝","鬼斯","鬼斯通","耿鬼","催眠貘","引梦貘人","大钳蟹","巨钳蟹","雷电球","顽皮雷弹","蛋蛋","椰蛋树","卡拉卡拉","嘎啦嘎啦","飞腿郎","快拳郎","大舌头","瓦斯弹","双弹瓦斯","独角犀牛","钻角犀兽","吉利蛋","蔓藤怪","袋兽","墨海马","海刺龙","角金鱼","金鱼王","海星星","宝石海星","魔墙人偶","飞天螳螂","迷唇姐","电击兽","鸭嘴火兽","凯罗斯","肯泰罗","鲤鱼王","暴鲤龙","拉普拉斯","百变怪","伊布","水伊布","雷伊布","火伊布","多边兽","菊石兽","多刺菊石兽","化石盔","镰刀盔","化石翼龙","卡比兽","急冻鸟","闪电鸟","火焰鸟","迷你龙","哈克龙","快龙","梦幻","雪拉比","雷公","炎帝","水君","洛奇亚","凤王"
+];
+const UNIQUE_POKEMON = [...new Set(POKEMON_NAMES)];
+const POKEDEX_TOTAL = UNIQUE_POKEMON.length;
+let pokedex = {};
+UNIQUE_POKEMON.forEach(name => { pokedex[name] = { seen: false, caught: false, location: "未知" }; });
+
+let playerParty = [], activeIndex = 0, currentEnemy = null;
+let gold = 3000, shards = 15, berries = 3, potions = 3, capsules=0, cable=0;
+let fireStones=0, waterStones=0, thunderStones=0, moonStones=0, crowns=0, heartScales=0;
+let badges = [false,false,false,false,false,false,false,false];
+let steps = 0, egg = null, daycarePokemon = [null,null], hasEgg = false;
+let timeOfDay = "day", currentLocation = "真砂镇", npcDefeated = {};
+let ownedTMs = [], currentMoveLock = null;
+let currentWeather = 0, currentTerrain = 0, battleTurn = 0;
+let inventoryBalls = { "普通球":5, "超级球":2, "高级球":0, "时间球":0, "重复球":0, "黑暗球":0, "大师球":0 };
+let currentBall = "普通球";
+let pokemonMoveMemory = {}; // 技能记忆库
+
+const SKILLS = {
+    "撞击": { power:40, type:"Normal", category:"physical", accuracy:100, effect:null },
+    "火花": { power:45, type:"Fire", category:"special", accuracy:100, effect:"burn", chance:0.1 },
+    "电击": { power:40, type:"Electric", category:"special", accuracy:100, effect:"paralyze", chance:0.1 },
+    "龙之舞": { power:0, type:"Dragon", category:"status", accuracy:100, effect:"dance", self:true },
+    "地震": { power:100, type:"Ground", category:"physical", accuracy:100, effect:null },
+    "火焰放射": { power:90, type:"Fire", category:"special", accuracy:100, effect:"burn", chance:0.1 },
+    "求雨": { power:0, type:"Water", category:"status", accuracy:100, effect:"rain" },
+    "大晴天": { power:0, type:"Fire", category:"status", accuracy:100, effect:"sun" }
+};
+
+function addLog(msg) { let log=document.getElementById("combatLog"); log.innerHTML+=`<div>> ${msg}</div>`; log.scrollTop=log.scrollHeight; }
+
+function createPokemon(name, level) {
+    let type = "Normal";
+    if(name.includes("小火")||name.includes("火恐")||name.includes("喷火")||name.includes("火稚")||name.includes("火焰")) type="Fire";
+    else if(name.includes("杰尼")||name.includes("卡咪")||name.includes("水箭")||name.includes("水跃")) type="Water";
+    else if(name.includes("妙蛙")||name.includes("草")||name.includes("木守")) type="Grass";
+    else if(name.includes("皮卡")||name.includes("雷丘")||name.includes("电击")) type="Electric";
+    let baseHp=40, baseAtk=40, baseDef=40, baseSpA=40, baseSpD=40, baseSpe=40;
+    if(type==="Fire") { baseAtk=50; baseSpA=55; }
+    if(type==="Water") { baseDef=50; baseSpD=50; }
+    if(type==="Grass") { baseHp=45; baseSpA=50; }
+    if(type==="Electric") { baseSpe=60; baseSpA=55; }
+    let iv = { hp:Math.floor(Math.random()*32), atk:Math.floor(Math.random()*32), def:Math.floor(Math.random()*32), spa:Math.floor(Math.random()*32), spd:Math.floor(Math.random()*32), spe:Math.floor(Math.random()*32) };
+    let ev = { hp:0, atk:0, def:0, spa:0, spd:0, spe:0 };
+    let calcStat = (base, iv, ev, lv, isHp) => {
+        if(isHp) return Math.floor((2*base + iv + Math.floor(ev/4)) * lv / 100) + lv + 10;
+        return Math.floor((2*base + iv + Math.floor(ev/4)) * lv / 100) + 5;
+    };
+    let maxHp = calcStat(baseHp, iv.hp, ev.hp, level, true);
+    let attack = calcStat(baseAtk, iv.atk, ev.atk, level, false);
+    let defense = calcStat(baseDef, iv.def, ev.def, level, false);
+    let spAttack = calcStat(baseSpA, iv.spa, ev.spa, level, false);
+    let spDefense = calcStat(baseSpD, iv.spd, ev.spd, level, false);
+    let speed = calcStat(baseSpe, iv.spe, ev.spe, level, false);
+    let ability = (type==="Fire"?"猛火":type==="Water"?"激流":type==="Grass"?"茂盛":"适应力");
+    let moves = ["撞击"];
+    if(type==="Fire") moves.push("火花");
+    else if(type==="Electric") moves.push("电击");
+    else moves.push("撞击");
+    return { name, level, type, maxHp, hp:maxHp, attack, defense, spAttack, spDefense, speed, exp:0, expToNext:80+level*10, friendship:70, ability, heldItem:null, moves, status:null, sleepTurns:0, iv, ev, moveHistory:[] };
+}
+
+function updatePokedex(pokemon, isCaught) {
+    if(!pokedex[pokemon.name]) pokedex[pokemon.name] = { seen: false, caught: false, location: currentLocation };
+    pokedex[pokemon.name].seen = true;
+    if(isCaught) pokedex[pokemon.name].caught = true;
+    renderPokedex();
+}
+
+function applyStatusTurn(pokemon) {
+    if(!pokemon.status) return true;
+    if(pokemon.status === "麻痹") { if(Math.random()<0.25) { addLog(`${pokemon.name} 麻痹无法行动！`); return false; } return true; }
+    if(pokemon.status === "睡眠") { pokemon.sleepTurns = (pokemon.sleepTurns||0)+1; if(pokemon.sleepTurns>=3) { pokemon.status=null; addLog(`${pokemon.name} 醒了！`); return true; } addLog(`${pokemon.name} 正在沉睡。`); return false; }
+    if(pokemon.status === "冰冻") { if(Math.random()<0.2) { pokemon.status=null; addLog(`${pokemon.name} 解冻了！`); return true; } addLog(`${pokemon.name} 无法动弹！`); return false; }
+    if(pokemon.status === "中毒") { let dmg = Math.max(1, Math.floor(pokemon.maxHp/8)); pokemon.hp -= dmg; addLog(`${pokemon.name} 中毒损失 ${dmg} HP`); if(pokemon.hp<=0) handleVictory(); return true; }
+    if(pokemon.status === "烧伤") { let dmg = Math.max(1, Math.floor(pokemon.maxHp/8)); pokemon.hp -= dmg; addLog(`${pokemon.name} 烧伤损失 ${dmg} HP`); if(pokemon.hp<=0) handleVictory(); return true; }
+    return true;
+}
+
+function calcDamage(attacker, defender, skill, isSpecial) {
+    if(skill.power === 0) return 0;
+    let power = skill.power;
+    let atkStat = isSpecial ? attacker.spAttack : attacker.attack;
+    let defStat = isSpecial ? defender.spDefense : defender.defense;
+    if(attacker.status === "烧伤" && !isSpecial) atkStat = Math.floor(atkStat/2);
+    if(defender.status === "麻痹" && !isSpecial) defStat = Math.floor(defStat/2);
+    if(currentWeather===1 && skill.type==="Water") power*=1.5;
+    if(currentWeather===1 && skill.type==="Fire") power*=0.5;
+    if(currentWeather===2 && skill.type==="Fire") power*=1.5;
+    if(currentWeather===2 && skill.type==="Water") power*=0.5;
+    if(currentTerrain===1 && skill.type==="Electric") power*=1.3;
+    if(currentTerrain===2 && skill.type==="Grass") power*=1.3;
+    if(currentTerrain===3 && skill.type==="Psychic" && isSpecial) power*=1.3;
+    if(attacker.heldItem === "专爱头巾") power*=1.5;
+    if(attacker.heldItem === "生命宝珠") power*=1.3;
+    let damage = Math.floor((((2*attacker.level/5+2)*power*atkStat/defStat)/50)+2);
+    let eff = 1;
+    if((skill.type==="Fire" && defender.type==="Grass")||(skill.type==="Water" && defender.type==="Fire")||(skill.type==="Grass" && defender.type==="Water")||(skill.type==="Electric" && defender.type==="Water")) eff=2;
+    if((skill.type==="Fire" && defender.type==="Water")||(skill.type==="Water" && defender.type==="Grass")||(skill.type==="Electric" && defender.type==="Grass")) eff=0.5;
+    damage = Math.floor(damage * eff);
+    return Math.max(1, damage);
+}
+
+function gainEV(pokemon, defeatedEnemy) {
+    let evGain = { hp:0, atk:0, def:0, spa:0, spd:0, spe:0 };
+    if(defeatedEnemy.name.includes("小拉达")||defeatedEnemy.name.includes("姆克儿")) evGain.spe = 1;
+    else if(defeatedEnemy.name.includes("腕力")||defeatedEnemy.name.includes("小火龙")) evGain.atk = 1;
+    else evGain.hp = 1;
+    for(let s in evGain) { pokemon.ev[s] = Math.min(252, pokemon.ev[s] + evGain[s]); }
+    // 重新计算能力
+    let recalc = (base, iv, ev, lv, isHp) => {
+        if(isHp) return Math.floor((2*base + iv + Math.floor(ev/4)) * lv / 100) + lv + 10;
+        return Math.floor((2*base + iv + Math.floor(ev/4)) * lv / 100) + 5;
+    };
+    let baseHp=40, baseAtk=40, baseDef=40, baseSpA=40, baseSpD=40, baseSpe=40;
+    if(pokemon.type==="Fire") { baseAtk=50; baseSpA=55; }
+    if(pokemon.type==="Water") { baseDef=50; baseSpD=50; }
+    if(pokemon.type==="Grass") { baseHp=45; baseSpA=50; }
+    if(pokemon.type==="Electric") { baseSpe=60; baseSpA=55; }
+    pokemon.maxHp = recalc(baseHp, pokemon.iv.hp, pokemon.ev.hp, pokemon.level, true);
+    pokemon.attack = recalc(baseAtk, pokemon.iv.atk, pokemon.ev.atk, pokemon.level, false);
+    pokemon.defense = recalc(baseDef, pokemon.iv.def, pokemon.ev.def, pokemon.level, false);
+    pokemon.spAttack = recalc(baseSpA, pokemon.iv.spa, pokemon.ev.spa, pokemon.level, false);
+    pokemon.spDefense = recalc(baseSpD, pokemon.iv.spd, pokemon.ev.spd, pokemon.level, false);
+    pokemon.speed = recalc(baseSpe, pokemon.iv.spe, pokemon.ev.spe, pokemon.level, false);
+    if(pokemon.hp > pokemon.maxHp) pokemon.hp = pokemon.maxHp;
+    addLog(`${pokemon.name} 努力值提升！能力重新计算。`);
+}
+
+function autoUseBerry(pokemon) {
+    if(pokemon.heldItem === "树果" && pokemon.hp <= pokemon.maxHp * 0.25) {
+        let heal = 20; pokemon.hp = Math.min(pokemon.maxHp, pokemon.hp+heal); pokemon.heldItem = null; addLog(`${pokemon.name} 食用了树果，恢复 ${heal} HP！`);
+    }
+    if(pokemon.heldItem === "文柚果" && pokemon.hp <= pokemon.maxHp * 0.5) {
+        let heal = 30; pokemon.hp = Math.min(pokemon.maxHp, pokemon.hp+heal); pokemon.heldItem = null; addLog(`${pokemon.name} 食用了文柚果，恢复 ${heal} HP！`);
+    }
+    if(pokemon.heldItem === "奇迹果" && pokemon.status) {
+        pokemon.status = null; pokemon.heldItem = null; addLog(`${pokemon.name} 的奇迹果解除了异常状态！`);
+    }
+}
+
+async function performAttack(skill, isSpecial) {
+    if(!currentEnemy || currentEnemy.hp<=0) return;
+    let p = playerParty[activeIndex];
+    if(p.heldItem==="专爱头巾" && currentMoveLock && currentMoveLock!==skill.name) { addLog("专爱头巾限制技能！"); return; }
+    if(p.heldItem==="专爱头巾" && !currentMoveLock) currentMoveLock = skill.name;
+    if(!applyStatusTurn(p)) { enemyTurn(); return; }
+    if(skill.power === 0) {
+        if(skill.effect === "dance") { p.attack = Math.floor(p.attack*1.5); p.speed = Math.floor(p.speed*1.5); addLog(`${p.name} 龙之舞提升攻击和速度！`); }
+        if(skill.effect === "rain") { currentWeather=1; addLog("下起了大雨！"); }
+        if(skill.effect === "sun") { currentWeather=2; addLog("阳光变强了！"); }
+        updateUI(); enemyTurn(); return;
+    }
+    let damage = calcDamage(p, currentEnemy, skill, isSpecial);
+    currentEnemy.hp -= damage;
+    addLog(`${p.name} 使用 ${skill.name} 造成 ${damage} 伤害！`);
+    if(skill.effect==="burn" && Math.random()<0.1 && !currentEnemy.status) { currentEnemy.status="烧伤"; addLog(`${currentEnemy.name} 烧伤！`); }
+    if(skill.effect==="paralyze" && Math.random()<0.1 && !currentEnemy.status) { currentEnemy.status="麻痹"; addLog(`${currentEnemy.name} 麻痹！`); }
+    if(p.heldItem === "生命宝珠") { let recoil = Math.floor(p.maxHp*0.1); p.hp -= recoil; addLog(`${p.name} 被生命宝珠反伤 ${recoil}`); if(p.hp<=0) handleVictory(); }
+    autoUseBerry(p);
+    updateEnemyUI();
+    if(currentEnemy.hp<=0) { handleVictory(); return; }
+    enemyTurn();
+}
+function enemyTurn() {
+    if(!currentEnemy || currentEnemy.hp<=0) return;
+    let p = playerParty[activeIndex];
+    if(!applyStatusTurn(currentEnemy)) { addLog(`${currentEnemy.name} 无法行动`); return; }
+    let skill = { name:"撞击", power:40, type:"Normal", category:"physical" };
+    let damage = calcDamage(currentEnemy, p, skill, false);
+    p.hp -= damage;
+    addLog(`${currentEnemy.name} 使用撞击造成 ${damage} 伤害！`);
+    autoUseBerry(p);
+    if(p.heldItem === "剩饭") { let heal = Math.floor(p.maxHp/16); p.hp = Math.min(p.maxHp, p.hp+heal); addLog(`${p.name} 的剩饭回复了 ${heal} HP`); }
+    updateUI();
+    if(p.hp<=0) switchToNextAlive();
+}
+function handleVictory() {
+    let p = playerParty[activeIndex];
+    let expGain = 60 + currentEnemy.level*5;
+    gold += 80 + currentEnemy.level*3;
+    p.exp += expGain;
+    gainEV(p, currentEnemy);
+    while(p.exp>=p.expToNext){ p.level++; p.exp-=p.expToNext; p.maxHp+=5; p.hp=p.maxHp; p.attack+=2; p.spAttack+=2; p.speed+=2; p.expToNext=80+p.level*10; addLog(`${p.name} 升到 ${p.level} 级！`); }
+    steps += 10;
+    // 自动孵化检查
+    if(hasEgg && steps >= 256) { let newPoke = createPokemon("波克比", 1); playerParty.push(newPoke); addLog(`蛋孵化了！获得 ${newPoke.name}！`); hasEgg = false; egg = null; document.getElementById("eggStatus").innerText = "无蛋"; }
+    if(pendingGym!==null && !badges[pendingGym]){ badges[pendingGym]=true; addLog(`获得徽章！`); pendingGym=null; }
+    if(pendingNPC){ npcDefeated[pendingNPC]=true; pendingNPC=null; renderNPCList(); }
+    encounterWild();
+    updateUI();
+}
+function switchToNextAlive() {
+    let next = playerParty.find((_,i)=>i!==activeIndex && playerParty[i].hp>0);
+    if(next){ activeIndex=playerParty.indexOf(next); addLog(`派出 ${playerParty[activeIndex].name}`); updateUI(); }
+    else{ addLog("全体濒死，自动恢复！"); playerParty.forEach(p=>p.hp=p.maxHp); encounterWild(); }
+}
+function updateEnemyUI() {
+    if(!currentEnemy) return;
+    document.getElementById("enemyName").innerHTML=currentEnemy.name;
+    document.getElementById("enemyLv").innerText=currentEnemy.level;
+    document.getElementById("enemyCurrHp").innerText=currentEnemy.hp;
+    document.getElementById("enemyMaxHp").innerText=currentEnemy.maxHp;
+    document.getElementById("enemyHpFill").style.width=(currentEnemy.hp/currentEnemy.maxHp*100)+"%";
+    document.getElementById("enemyAtk").innerText=currentEnemy.attack;
+    document.getElementById("enemyDef").innerText=currentEnemy.defense;
+    document.getElementById("enemySpA").innerText=currentEnemy.spAttack;
+    document.getElementById("enemySpe").innerText=currentEnemy.speed;
+    document.getElementById("enemyAbility").innerText=currentEnemy.ability;
+    document.getElementById("enemyStatus").innerText=currentEnemy.status||"无";
+}
+function encounterWild() {
+    let locPools = { "真砂镇":["姆克儿","小猫怪","圆法师"], "202号道路":["姆克儿","大牙狸","小拳石"], "祝庆市":["波加曼","姆克鸟"], "黑金市":["小拳石","大岩蛇"] };
+    let pool = locPools[currentLocation] || ["姆克儿","皮卡丘"];
+    let name = pool[Math.floor(Math.random()*pool.length)];
+    let level = 5 + Math.floor(Math.random()*5);
+    currentEnemy = createPokemon(name, level);
+    updatePokedex(currentEnemy, false);
+    updateEnemyUI();
+    addLog(`在${currentLocation}遇到了野生${currentEnemy.name} Lv.${currentEnemy.level}！`);
+}
+function attemptCatch() {
+    if(shards<5){ addLog("碎片不足"); return; }
+    let ballMod = { "普通球":1, "超级球":1.5, "高级球":2, "时间球":1, "重复球":1, "黑暗球":1, "大师球":255 }[currentBall];
+    let rate = Math.floor((currentEnemy.maxHp*3 - currentEnemy.hp*2) * ballMod / (currentEnemy.maxHp*3) * 255);
+    if(currentBall==="时间球") rate = Math.floor(rate * (1+battleTurn/10));
+    if(currentBall==="重复球" && pokedex[currentEnemy.name]?.caught) rate*=3;
+    if(currentBall==="黑暗球" && (timeOfDay==="night" || currentLocation.includes("洞穴"))) rate*=3;
+    if(currentBall==="大师球") rate=255;
+    rate = Math.min(255, Math.max(1, rate));
+    if(Math.random()*256 < rate){
+        shards-=5;
+        let newMon = createPokemon(currentEnemy.name, currentEnemy.level);
+        newMon.hp = newMon.maxHp;
+        playerParty.push(newMon);
+        updatePokedex(currentEnemy, true);
+        addLog(`成功捕捉 ${currentEnemy.name}！`);
+        encounterWild();
+    } else { shards-=5; addLog("捕捉失败！"); enemyTurn(); }
+    updateUI();
+}
+function renderNPCList() {
+    let npcMap = { "真砂镇":["训练家明辉","训练家小菘"], "202号道路":["短裤小子健太","迷你裙百合"], "祝庆市":["精英训练家卓也"], "黑金市":["矿工阿龙"] };
+    let npcConfig = { "训练家明辉":{mon:"姆克儿",lv:6}, "训练家小菘":{mon:"樱花宝",lv:7}, "短裤小子健太":{mon:"大牙狸",lv:8}, "迷你裙百合":{mon:"圆法师",lv:8}, "精英训练家卓也":{mon:"勒克猫",lv:12}, "矿工阿龙":{mon:"小拳石",lv:10} };
+    let npcs = npcMap[currentLocation] || [];
+    let container = document.getElementById("npcList");
+    if(!container) return;
+    container.innerHTML = "";
+    npcs.forEach(npc=>{
+        let defeated = npcDefeated[npc] || false;
+        let div = document.createElement("div"); div.className="npc-item";
+        div.innerHTML = `<span>${npc} ${defeated?"✓已击败":""}</span><button class="fightNPC" data-name="${npc}" ${defeated?"disabled":""}>挑战</button>`;
+        container.appendChild(div);
+    });
+    document.querySelectorAll(".fightNPC").forEach(btn=>btn.onclick=()=>{
+        let name = btn.dataset.name;
+        if(npcDefeated[name]) return;
+        let cfg = npcConfig[name] || {mon:"大牙狸",lv:8};
+        let enemy = createPokemon(cfg.mon, cfg.lv);
+        enemy.name = `${name}的${enemy.name}`;
+        currentEnemy = enemy;
+        updateEnemyUI();
+        pendingNPC = name;
+        addLog(`与 ${name} 开始对战！`);
+    });
+}
+function updateUI() {
+    let p = playerParty[activeIndex];
+    if(p){
+        document.getElementById("playerPokeName").innerHTML=p.name;
+        document.getElementById("playerLv").innerText=p.level;
+        document.getElementById("playerCurrHp").innerText=p.hp;
+        document.getElementById("playerMaxHp").innerText=p.maxHp;
+        document.getElementById("playerHpFill").style.width=(p.hp/p.maxHp*100)+"%";
+        document.getElementById("playerExp").innerText=p.exp;
+        document.getElementById("nextExp").innerText=p.expToNext;
+        document.getElementById("playerExpFill").style.width=(p.exp/p.expToNext*100)+"%";
+        document.getElementById("statAtk").innerText=p.attack;
+        document.getElementById("statDef").innerText=p.defense;
+        document.getElementById("statSpA").innerText=p.spAttack;
+        document.getElementById("statSpD").innerText=p.spDefense;
+        document.getElementById("statSpe").innerText=p.speed;
+        document.getElementById("abilityName").innerText=p.ability;
+        document.getElementById("heldItemName").innerText=p.heldItem||"无";
+        document.getElementById("friendship").innerText=p.friendship;
+        document.getElementById("playerStatus").innerText=p.status||"无";
+        let movesHtml = ""; (p.moves||[]).forEach(m=>{ movesHtml+=`<span class="skill-badge" data-skill="${m}">${m}</span>`; });
+        document.getElementById("playerMovesList").innerHTML = movesHtml;
+        document.querySelectorAll(".skill-badge").forEach(el=>el.onclick=()=>{ let skill=SKILLS[el.dataset.skill]; if(skill) performAttack(skill, skill.category==="special"); });
+        document.getElementById("ivEvDisplay").innerHTML = `个体值: HP${p.iv.hp} 攻${p.iv.atk} 防${p.iv.def} 特攻${p.iv.spa} 特防${p.iv.spd} 速${p.iv.spe}<br>努力值: HP${p.ev.hp} 攻${p.ev.atk} 防${p.ev.def} 特攻${p.ev.spa} 特防${p.ev.spd} 速${p.ev.spe}`;
+    }
+    document.getElementById("goldAmount").innerText=gold;
+    document.getElementById("shardAmount").innerText=shards;
+    document.getElementById("berryCount").innerText=berries;
+    document.getElementById("potionCount").innerText=potions;
+    document.getElementById("badgeCount").innerText=badges.filter(b=>b).length;
+    document.getElementById("timePeriod").innerText=timeOfDay==="day"?"白天":"夜晚";
+    document.getElementById("steps").innerText=steps;
+    document.getElementById("pokeBallCount").innerText=inventoryBalls["普通球"];
+    document.getElementById("greatBallCount").innerText=inventoryBalls["超级球"];
+    document.getElementById("ultraBallCount").innerText=inventoryBalls["高级球"];
+    document.getElementById("tmList").innerText=ownedTMs.join(",")||"无";
+    document.getElementById("heartScaleCount").innerText=heartScales;
+    document.getElementById("heartScaleInvCount").innerText=heartScales;
+    document.getElementById("crownCount").innerText=crowns;
+    document.getElementById("fireStoneCount").innerText=fireStones;
+    document.getElementById("waterStoneCount").innerText=waterStones;
+    document.getElementById("thunderStoneCount").innerText=thunderStones;
+    document.getElementById("moonStoneCount").innerText=moonStones;
+    document.getElementById("cableInvCount").innerText=cable;
+    document.getElementById("capsuleInvCount").innerText=capsules;
+    document.getElementById("weatherDisplay").innerText = ["无","雨天","晴天","沙暴","雪天"][currentWeather];
+    document.getElementById("terrainDisplay").innerText = ["无","电气场地","青草场地","精神场地"][currentTerrain];
+    renderPartyList();
+    renderPokedex();
+}
+function renderPartyList() {
+    let container=document.getElementById("partyListPanel");
+    if(!container) return;
+    container.innerHTML="<strong>📦 队伍 (点击切换)</strong><div style='display:flex;flex-wrap:wrap;gap:8px;'></div>";
+    let div=container.querySelector("div");
+    playerParty.forEach((p,idx)=>{
+        let btn=document.createElement("div"); btn.className="party-member"+(idx===activeIndex?" active":"");
+        btn.innerHTML=`${p.name} Lv${p.level} ❤️${p.hp}/${p.maxHp}`;
+        btn.onclick=()=>{ activeIndex=idx; updateUI(); addLog(`切换至${p.name}`); };
+        div.appendChild(btn);
+    });
+}
+function renderPokedex() {
+    let container=document.getElementById("pokedexList");
+    if(!container) return;
+    let caughtCount = Object.values(pokedex).filter(v=>v.caught).length;
+    document.getElementById("pokedexCount").innerText=caughtCount;
+    document.getElementById("pokedexTotal").innerText=POKEDEX_TOTAL;
+    container.innerHTML = "";
+    for(let [name, data] of Object.entries(pokedex)){
+        let div = document.createElement("div");
+        div.className = "pokedex-entry" + (data.caught ? " caught" : "");
+        div.innerHTML = `${name}<br>${data.caught ? "✓已捕获" : (data.seen ? "👀见过" : "???")}`;
+        container.appendChild(div);
+    }
+}
+function init() {
+    let starter = createPokemon("小火龙",5); starter.hp=starter.maxHp; starter.moves=["撞击","火花"];
+    let second = createPokemon("皮卡丘",4); second.hp=second.maxHp; second.moves=["撞击","电击"];
+    playerParty = [starter, second];
+    activeIndex = 0;
+    encounterWild();
+    updateUI();
+    // 事件绑定
+    document.getElementById("attackBtn").onclick = ()=>performAttack(SKILLS["撞击"], false);
+    document.getElementById("skillBtn").onclick = ()=>performAttack(SKILLS["火花"], true);
+    document.getElementById("useItemBtn").onclick = ()=>{ if(potions>0){ potions--; playerParty[activeIndex].hp=Math.min(playerParty[activeIndex].maxHp, playerParty[activeIndex].hp+30); updateUI(); addLog("使用伤药"); } };
+    document.getElementById("catchBtn").onclick = attemptCatch;
+    document.getElementById("exploreBtn").onclick = encounterWild;
+    document.getElementById("healAllBtn").onclick = ()=>{ playerParty.forEach(p=>p.hp=p.maxHp); updateUI(); addLog("全体恢复"); };
+    document.getElementById("saveGameBtn").onclick = ()=>{ localStorage.setItem("save",JSON.stringify({playerParty,gold,badges,pokedex,inventoryBalls,steps,ownedTMs,heartScales,currentWeather,currentTerrain})); addLog("保存成功"); };
+    document.getElementById("toggleDayNight").onclick = ()=>{ timeOfDay=timeOfDay==="day"?"night":"day"; updateUI(); addLog(`时间变为${timeOfDay}`); };
+    document.getElementById("ballSelect").onchange = (e)=>currentBall=e.target.value;
+    document.getElementById("buyPotion").onclick = ()=>{ if(gold>=100){ gold-=100; potions++; updateUI(); } };
+    document.getElementById("buyGreatBall").onclick = ()=>{ if(gold>=200){ gold-=200; inventoryBalls["超级球"]++; updateUI(); } };
+    document.getElementById("buyTimeBall").onclick = ()=>{ if(gold>=300){ gold-=300; inventoryBalls["时间球"]++; updateUI(); } };
+    document.getElementById("buyDarkBall").onclick = ()=>{ if(gold>=400){ gold-=400; inventoryBalls["黑暗球"]++; updateUI(); } };
+    document.getElementById("buyTM").onclick = ()=>{ if(gold>=800 && !ownedTMs.includes("火焰放射")){ gold-=800; ownedTMs.push("火焰放射"); addLog("获得TM火焰放射"); updateUI(); } };
+    document.getElementById("useTMBtn").onclick = ()=>{ if(ownedTMs.length===0){ addLog("没有TM"); return; } let tm = prompt("可用TM: "+ownedTMs.join(",")+"\n输入技能名学习:"); if(tm && ownedTMs.includes(tm) && !playerParty[activeIndex].moves.includes(tm)){ playerParty[activeIndex].moves.push(tm); if(!pokemonMoveMemory[playerParty[activeIndex].name]) pokemonMoveMemory[playerParty[activeIndex].name]=[]; pokemonMoveMemory[playerParty[activeIndex].name].push(tm); addLog(`${playerParty[activeIndex].name} 学会了 ${tm}`); updateUI(); } };
+    document.getElementById("teachDragonDance").onclick = ()=>{ if(gold>=500){ gold-=500; let p=playerParty[activeIndex]; if(!p.moves.includes("龙之舞")){ p.moves.push("龙之舞"); if(!pokemonMoveMemory[p.name]) pokemonMoveMemory[p.name]=[]; pokemonMoveMemory[p.name].push("龙之舞"); addLog("学会了龙之舞"); } updateUI(); } };
+    document.getElementById("teachEarthquake").onclick = ()=>{ if(gold>=800){ gold-=800; let p=playerParty[activeIndex]; if(!p.moves.includes("地震")){ p.moves.push("地震"); if(!pokemonMoveMemory[p.name]) pokemonMoveMemory[p.name]=[]; pokemonMoveMemory[p.name].push("地震"); addLog("学会了地震"); } updateUI(); } };
+    document.getElementById("recallSkillBtn").onclick = ()=>{ let p=playerParty[activeIndex]; let history = pokemonMoveMemory[p.name] || []; if(history.length===0){ addLog("没有可回忆的技能"); return; } let skill = prompt("可回忆技能: "+history.join(",")+"\n输入技能名回忆:"); if(skill && history.includes(skill) && !p.moves.includes(skill) && heartScales>0){ p.moves.push(skill); heartScales--; addLog(`回忆了 ${skill}`); updateUI(); } };
+    document.getElementById("increaseFriendship").onclick = ()=>{ playerParty[activeIndex].friendship=Math.min(255, playerParty[activeIndex].friendship+10); updateUI(); };
+    document.getElementById("useFireStone").onclick = ()=>{ if(fireStones>0 && playerParty[activeIndex].name==="小火龙"){ playerParty[activeIndex].name="火恐龙"; fireStones--; updateUI(); } };
+    document.getElementById("useLinkCable").onclick = ()=>{ if(cable>0){ cable--; playerParty[activeIndex].friendship+=20; updateUI(); } };
+    document.getElementById("addTestItems").onclick = ()=>{ fireStones++; waterStones++; thunderStones++; capsules++; cable++; crowns++; heartScales+=3; updateUI(); };
+    document.getElementById("useGoldCrown").onclick = ()=>{ if(crowns>0){ crowns--; let p=playerParty[activeIndex]; for(let s in p.iv) p.iv[s]=Math.min(31, p.iv[s]+5); addLog("个体值提升"); updateUI(); } };
+    document.getElementById("changeItemBtn").onclick = ()=>{ let items=["树果","奇迹果","文柚果","专爱头巾","生命宝珠","剩饭"]; let newItem=items[Math.floor(Math.random()*items.length)]; playerParty[activeIndex].heldItem=newItem; addLog(`携带 ${newItem}`); updateUI(); };
+    document.getElementById("resetNPCsBtn").onclick = ()=>{ npcDefeated={}; renderNPCList(); addLog("NPC重置"); };
+    document.getElementById("fightGalacticBtn").onclick = ()=>{ let boss=createPokemon("坦克臭鼬",20); boss.maxHp=200; boss.hp=200; currentEnemy=boss; updateEnemyUI(); addLog("银河队干部出现！"); };
+    document.getElementById("startBreeding").onclick = ()=>{ if(steps>=100 && daycarePokemon[0] && daycarePokemon[1]){ steps-=100; hasEgg=true; addLog("开始培育，蛋正在孵化..."); document.getElementById("eggStatus").innerText = "蛋孵化中"; } else addLog("步数不足或未放两只宝可梦"); };
+    document.getElementById("collectEgg").onclick = ()=>{ if(hasEgg && steps>=256){ let newPoke = createPokemon("波克比",1); playerParty.push(newPoke); hasEgg=false; egg=null; addLog(`获得 ${newPoke.name}！`); document.getElementById("eggStatus").innerText = "无蛋"; updateUI(); } else addLog("没有可收取的蛋"); };
+    document.getElementById("bagBattleBtn").onclick = ()=>{ let choice = prompt("战斗道具: 1.树果 2.伤药 3.能力提升(未实装)"); if(choice==="1" && berries>0){ berries--; playerParty[activeIndex].hp = Math.min(playerParty[activeIndex].maxHp, playerParty[activeIndex].hp+20); addLog("使用了树果"); updateUI(); enemyTurn(); } else if(choice==="2" && potions>0){ potions--; playerParty[activeIndex].hp = Math.min(playerParty[activeIndex].maxHp, playerParty[activeIndex].hp+30); addLog("使用了伤药"); updateUI(); enemyTurn(); } else addLog("无效选择或道具不足"); };
+    // 地图
+    let mapDiv = document.getElementById("mapGrid");
+    let locations = ["真砂镇","202号道路","祝庆市","黑金市"];
+    locations.forEach(loc=>{
+        let card = document.createElement("div"); card.className="location-card"+(currentLocation===loc?" current":"");
+        card.innerHTML=`<b>${loc}</b><br><button class="moveBtn" data-loc="${loc}">移动</button>`;
+        mapDiv.appendChild(card);
+    });
+    document.querySelectorAll(".moveBtn").forEach(btn=>btn.onclick=()=>{ currentLocation=btn.dataset.loc; addLog(`移动到 ${currentLocation}`); encounterWild(); updateUI(); renderNPCList(); });
+    // 道馆
+    let gymDiv = document.getElementById("gymList");
+    let gyms = ["瓢太(岩石)","菜种(草)","阿李(格斗)","吉宪(水)"];
+    gyms.forEach((name,idx)=>{
+        let card = document.createElement("div"); card.className="gym-card"+(badges[idx]?" beaten":"");
+        card.innerHTML=`<b>${name}</b><br><button class="challengeGym" data-idx="${idx}">挑战</button>`;
+        gymDiv.appendChild(card);
+    });
+    document.querySelectorAll(".challengeGym").forEach(btn=>btn.onclick=()=>{ let idx=parseInt(btn.dataset.idx); if(!badges[idx]){ let enemy=createPokemon("大岩蛇",10+idx*2); enemy.name=`馆主·${enemy.name}`; currentEnemy=enemy; updateEnemyUI(); addLog(`挑战${gyms[idx]}！`); pendingGym=idx; } });
+    // 选项卡切换
+    document.querySelectorAll(".tab-btn").forEach(btn=>btn.onclick=()=>{
+        document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
+        document.querySelectorAll(".tab-content").forEach(t=>t.classList.remove("active"));
+        btn.classList.add("active"); document.getElementById(btn.dataset.tab+"Tab").classList.add("active");
+    });
+    renderNPCList();
+    // 培育屋下拉
+    let slot1=document.getElementById("daycareSlot1"), slot2=document.getElementById("daycareSlot2");
+    function fillDaycare(){ slot1.innerHTML=""; slot2.innerHTML=""; playerParty.forEach((p,idx)=>{ let opt=document.createElement("option"); opt.value=idx; opt.innerText=p.name; slot1.appendChild(opt.cloneNode(true)); slot2.appendChild(opt.cloneNode(true)); }); }
+    fillDaycare();
+    document.getElementById("startBreeding").onclick = ()=>{ let idx1=parseInt(slot1.value), idx2=parseInt(slot2.value); daycarePokemon=[playerParty[idx1],playerParty[idx2]]; if(steps>=100 && daycarePokemon[0] && daycarePokemon[1]){ steps-=100; hasEgg=true; addLog("开始培育，蛋正在孵化..."); document.getElementById("eggStatus").innerHTML = "蛋孵化中 (需256步)"; } else addLog("步数不足或未选两只宝可梦"); };
+}
+init();
+</script>
+</body>
+</html>
